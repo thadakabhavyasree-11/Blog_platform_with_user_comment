@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LUMINA — Blog Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Outfit:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #030508;
+    --bg2: #080c14;
+    --surface: rgba(255,255,255,0.03);
+    --surface2: rgba(255,255,255,0.06);
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --gold: #c9a84c;
+    --gold2: #e8c97a;
+    --cyan: #4fc3f7;
+    --red: #ef5350;
+    --green: #66bb6a;
+    --text: #e8e4dc;
+    --text2: #9a9490;
+    --text3: #5a5650;
+    --glow: rgba(201,168,76,0.15);
+    --glow2: rgba(79,195,247,0.1);
+    --radius: 12px;
+    --radius2: 20px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Cinematic background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 80% 50% at 20% 10%, rgba(201,168,76,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(79,195,247,0.05) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 60% at 50% 50%, rgba(15,20,35,0.8) 0%, transparent 80%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Animated grain */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1;
+    animation: grain 0.5s steps(1) infinite;
+    opacity: 0.3;
+  }
+  @keyframes grain { 0%,100%{transform:translate(0,0)} 10%{transform:translate(-2%,-3%)} 20%{transform:translate(3%,1%)} 30%{transform:translate(-1%,4%)} 40%{transform:translate(4%,-2%)} 50%{transform:translate(-3%,2%)} 60%{transform:translate(2%,3%)} 70%{transform:translate(-4%,-1%)} 80%{transform:translate(1%,-4%)} 90%{transform:translate(-2%,2%)} }
+
+  #app { position: relative; z-index: 2; }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--gold); border-radius: 2px; }
+
+  /* ===== NAV ===== */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 clamp(16px, 4vw, 48px);
+    height: 64px;
+    background: rgba(3,5,8,0.7);
+    backdrop-filter: blur(24px) saturate(180%);
+    border-bottom: 1px solid var(--border);
+    transition: all 0.3s ease;
+  }
+  nav.scrolled {
+    height: 56px;
+    background: rgba(3,5,8,0.92);
+    box-shadow: 0 4px 32px rgba(0,0,0,0.5);
+  }
+
+  .nav-logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 26px; font-weight: 700; letter-spacing: 0.1em;
+    color: var(--gold); text-decoration: none;
+    display: flex; align-items: center; gap: 8px;
+    cursor: pointer;
+  }
+  .nav-logo span { color: var(--text2); font-size: 10px; letter-spacing: 0.3em; font-family: 'Space Mono'; text-transform: uppercase; display: block; }
+
+  .nav-center { display: flex; gap: 4px; }
+  .nav-btn {
+    background: none; border: none; color: var(--text2);
+    font-family: 'Outfit'; font-size: 13px; letter-spacing: 0.05em;
+    padding: 6px 14px; border-radius: 6px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .nav-btn:hover, .nav-btn.active { color: var(--text); background: var(--surface2); }
+  .nav-btn.active { color: var(--gold); }
+
+  .nav-right { display: flex; align-items: center; gap: 10px; }
+  .nav-search-btn {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text2); cursor: pointer; display: grid; place-items: center;
+    transition: all 0.2s; font-size: 14px;
+  }
+  .nav-search-btn:hover { border-color: var(--gold); color: var(--gold); background: var(--glow); }
+
+  .btn-login {
+    padding: 8px 18px; border-radius: 8px; cursor: pointer;
+    font-family: 'Outfit'; font-size: 13px; font-weight: 500;
+    background: transparent; border: 1px solid var(--gold);
+    color: var(--gold); transition: all 0.25s;
+  }
+  .btn-login:hover { background: var(--gold); color: var(--bg); transform: translateY(-1px); }
+
+  .avatar-btn {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 2px solid var(--gold); cursor: pointer;
+    font-size: 14px; font-weight: 600; display: grid; place-items: center;
+    background: var(--glow); color: var(--gold); transition: all 0.2s;
+    position: relative;
+  }
+  .avatar-btn:hover { transform: scale(1.05); box-shadow: 0 0 16px var(--glow); }
+
+  .user-menu {
+    position: absolute; top: calc(100% + 12px); right: 0;
+    background: rgba(8,12,20,0.95); backdrop-filter: blur(24px);
+    border: 1px solid var(--border2); border-radius: var(--radius);
+    padding: 8px; min-width: 200px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    display: none; flex-direction: column; gap: 2px;
+  }
+  .user-menu.open { display: flex; animation: slideDown 0.2s ease; }
+  @keyframes slideDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+
+  .menu-header {
+    padding: 10px 12px 12px; border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+  .menu-header strong { display: block; font-size: 14px; color: var(--text); }
+  .menu-header small { color: var(--text3); font-size: 11px; }
+  .role-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(201,168,76,0.15); border: 1px solid rgba(201,168,76,0.3);
+    color: var(--gold); font-size: 10px; padding: 2px 8px; border-radius: 20px; margin-top: 4px;
+    font-family: 'Space Mono'; letter-spacing: 0.05em;
+  }
+
+  .menu-item {
+    padding: 9px 12px; border-radius: 8px; cursor: pointer;
+    font-size: 13px; color: var(--text2);
+    display: flex; align-items: center; gap: 8px;
+    transition: all 0.15s; border: none; background: none; width: 100%; text-align: left;
+  }
+  .menu-item:hover { background: var(--surface2); color: var(--text); }
+  .menu-item.danger:hover { background: rgba(239,83,80,0.1); color: var(--red); }
+
+  /* ===== HAMBURGER ===== */
+  .hamburger { display: none; flex-direction: column; gap: 5px; cursor: pointer; padding: 4px; background: none; border: none; }
+  .hamburger span { width: 22px; height: 2px; background: var(--text); border-radius: 1px; transition: all 0.3s; display: block; }
+  .hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .hamburger.open span:nth-child(2) { opacity: 0; }
+  .hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+  .mobile-menu {
+    position: fixed; top: 64px; left: 0; right: 0; z-index: 99;
+    background: rgba(3,5,8,0.97); backdrop-filter: blur(24px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px; display: none; flex-direction: column; gap: 8px;
+  }
+  .mobile-menu.open { display: flex; animation: slideDown 0.25s ease; }
+  .mobile-menu .nav-btn { width: 100%; text-align: left; padding: 10px 14px; }
+
+  /* ===== SEARCH OVERLAY ===== */
+  .search-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    background: rgba(3,5,8,0.9); backdrop-filter: blur(24px);
+    display: none; flex-direction: column; align-items: center;
+    padding: 80px 20px 20px;
+  }
+  .search-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+  .search-box {
+    width: 100%; max-width: 640px;
+    background: var(--surface2); border: 1px solid var(--border2);
+    border-radius: var(--radius2); overflow: hidden;
+    display: flex; align-items: center; gap: 12px;
+    padding: 0 20px;
+    box-shadow: 0 0 0 1px rgba(201,168,76,0.2), 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .search-box input {
+    flex: 1; background: none; border: none; outline: none;
+    color: var(--text); font-family: 'Outfit'; font-size: 18px;
+    padding: 18px 0;
+  }
+  .search-box input::placeholder { color: var(--text3); }
+  .search-close {
+    background: none; border: none; color: var(--text2); cursor: pointer;
+    font-size: 20px; padding: 4px; transition: color 0.2s;
+  }
+  .search-close:hover { color: var(--red); }
+
+  .search-results {
+    width: 100%; max-width: 640px; margin-top: 16px;
+    display: flex; flex-direction: column; gap: 8px; max-height: 55vh; overflow-y: auto;
+  }
+  .search-result-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px;
+    cursor: pointer; transition: all 0.2s;
+    display: flex; gap: 14px; align-items: center;
+  }
+  .search-result-item:hover { border-color: var(--gold); background: var(--glow); }
+  .search-result-item img { width: 56px; height: 40px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+  .search-result-title { font-size: 14px; font-weight: 500; color: var(--text); }
+  .search-result-cat { font-size: 11px; color: var(--gold); font-family: 'Space Mono'; letter-spacing: 0.1em; margin-top: 2px; }
+
+  .search-suggestions {
+    width: 100%; max-width: 640px; margin-top: 16px;
+  }
+  .search-suggestions h4 {
+    font-size: 12px; letter-spacing: 0.15em; color: var(--text3);
+    font-family: 'Space Mono'; text-transform: uppercase; margin-bottom: 12px;
+  }
+  .suggestion-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .suggestion-tag {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 6px 14px; font-size: 13px; color: var(--text2);
+    cursor: pointer; transition: all 0.2s;
+  }
+  .suggestion-tag:hover { border-color: var(--gold); color: var(--gold); background: var(--glow); }
+
+  /* ===== HERO ===== */
+  .hero {
+    padding: 100px clamp(16px,4vw,48px) 60px;
+    min-height: 90vh; display: flex; flex-direction: column; justify-content: center;
+    position: relative;
+  }
+  .hero-label {
+    font-family: 'Space Mono'; font-size: 11px; letter-spacing: 0.3em;
+    color: var(--gold); text-transform: uppercase; margin-bottom: 20px;
+    display: flex; align-items: center; gap: 10px;
+    animation: slideUp 0.6s ease both;
+  }
+  .hero-label::before { content:''; width:30px; height:1px; background:var(--gold); }
+
+  .hero h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(42px, 7vw, 96px); font-weight: 300; line-height: 1.05;
+    letter-spacing: -0.02em; margin-bottom: 28px;
+    animation: slideUp 0.7s ease 0.1s both;
+  }
+  .hero h1 em { font-style: italic; color: var(--gold); }
+
+  .hero-sub {
+    font-size: clamp(14px, 1.5vw, 17px); color: var(--text2); max-width: 520px;
+    line-height: 1.7; margin-bottom: 40px;
+    animation: slideUp 0.7s ease 0.2s both;
+  }
+
+  .hero-actions {
+    display: flex; gap: 12px; flex-wrap: wrap;
+    animation: slideUp 0.7s ease 0.3s both;
+  }
+  .btn-primary {
+    padding: 13px 28px; border-radius: 10px; cursor: pointer;
+    font-family: 'Outfit'; font-size: 14px; font-weight: 500;
+    background: var(--gold); color: var(--bg); border: none;
+    transition: all 0.25s; letter-spacing: 0.03em;
+  }
+  .btn-primary:hover { background: var(--gold2); transform: translateY(-2px); box-shadow: 0 8px 32px rgba(201,168,76,0.3); }
+  .btn-ghost {
+    padding: 13px 28px; border-radius: 10px; cursor: pointer;
+    font-family: 'Outfit'; font-size: 14px;
+    background: var(--surface2); border: 1px solid var(--border2);
+    color: var(--text); transition: all 0.25s;
+  }
+  .btn-ghost:hover { border-color: var(--gold); transform: translateY(-2px); }
+
+  @keyframes slideUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+  /* Floating cards */
+  .hero-visual {
+    position: absolute; right: clamp(20px,5vw,80px); top: 50%;
+    transform: translateY(-50%);
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    max-width: 380px; width: 40%;
+    animation: floatIn 0.9s ease 0.4s both;
+  }
+  @media(max-width:900px){ .hero-visual { display: none; } }
+  @keyframes floatIn { from{opacity:0;transform:translateY(-40%) translateX(30px)} to{opacity:1;transform:translateY(-50%) translateX(0)} }
+
+  .mini-card {
+    background: rgba(255,255,255,0.04); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; animation: float 6s ease-in-out infinite;
+  }
+  .mini-card:nth-child(2) { animation-delay: 1.5s; margin-top: 24px; }
+  .mini-card:nth-child(3) { animation-delay: 3s; margin-top: -12px; }
+  .mini-card:nth-child(4) { animation-delay: 4.5s; margin-top: 16px; }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+  .mini-card img { width:100%; height:80px; object-fit:cover; }
+  .mini-card-body { padding: 10px; }
+  .mini-card-body p { font-size: 11px; color: var(--text); font-weight: 500; line-height: 1.4; }
+  .mini-card-body span { font-size: 10px; color: var(--gold); font-family: 'Space Mono'; }
+
+  /* ===== SECTION HEADERS ===== */
+  .section-header {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    margin-bottom: 32px; flex-wrap: wrap; gap: 12px;
+  }
+  .section-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(28px, 4vw, 44px); font-weight: 400; letter-spacing: -0.01em;
+  }
+  .section-title span { color: var(--gold); font-style: italic; }
+  .section-label {
+    font-family: 'Space Mono'; font-size: 10px; letter-spacing: 0.2em;
+    color: var(--text3); text-transform: uppercase; margin-bottom: 6px;
+  }
+  .see-all {
+    font-size: 12px; color: var(--gold); text-decoration: none;
+    font-family: 'Space Mono'; letter-spacing: 0.08em;
+    cursor: pointer; transition: color 0.2s;
+    background: none; border: none;
+  }
+  .see-all:hover { color: var(--gold2); }
+
+  /* ===== POSTS GRID ===== */
+  .posts-section { padding: 0 clamp(16px,4vw,48px) 80px; }
+
+  .featured-grid {
+    display: grid; grid-template-columns: 2fr 1fr;
+    gap: 16px; margin-bottom: 16px;
+  }
+  @media(max-width:768px){ .featured-grid { grid-template-columns: 1fr; } }
+
+  .posts-row { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+  @media(max-width:960px){ .posts-row { grid-template-columns: repeat(2,1fr); } }
+  @media(max-width:600px){ .posts-row { grid-template-columns: 1fr; } }
+
+  /* ===== POST CARD ===== */
+  .post-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius2); overflow: hidden;
+    transition: all 0.35s cubic-bezier(0.4,0,0.2,1);
+    cursor: pointer; position: relative;
+  }
+  .post-card:hover {
+    border-color: rgba(201,168,76,0.3);
+    transform: translateY(-4px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4), 0 0 0 1px rgba(201,168,76,0.1);
+  }
+  .post-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(201,168,76,0.05), transparent);
+    opacity: 0; transition: opacity 0.35s; pointer-events: none;
+    border-radius: inherit; z-index: 1;
+  }
+  .post-card:hover::before { opacity: 1; }
+
+  .post-card.featured { min-height: 400px; display: flex; flex-direction: column; }
+  .post-card.featured .post-thumb { height: 240px; }
+
+  .post-thumb {
+    position: relative; height: 180px; overflow: hidden;
+    background: var(--bg2);
+  }
+  .post-thumb img {
+    width: 100%; height: 100%; object-fit: cover;
+    transition: transform 0.5s ease;
+  }
+  .post-card:hover .post-thumb img { transform: scale(1.05); }
+
+  .post-thumb-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(to top, rgba(3,5,8,0.8) 0%, transparent 60%);
+  }
+  .post-badge {
+    position: absolute; top: 12px; left: 12px;
+    background: var(--gold); color: var(--bg);
+    font-size: 10px; font-family: 'Space Mono'; letter-spacing: 0.1em;
+    padding: 4px 10px; border-radius: 20px; font-weight: 700;
+  }
+  .admin-badge {
+    position: absolute; top: 12px; right: 12px;
+    background: rgba(79,195,247,0.2); border: 1px solid rgba(79,195,247,0.4);
+    color: var(--cyan); font-size: 10px; font-family: 'Space Mono'; letter-spacing: 0.08em;
+    padding: 3px 8px; border-radius: 20px;
+  }
+  .post-like-btn {
+    position: absolute; bottom: 12px; right: 12px;
+    background: rgba(3,5,8,0.7); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 20px;
+    padding: 5px 12px; color: var(--text2); font-size: 12px;
+    cursor: pointer; display: flex; align-items: center; gap: 5px;
+    transition: all 0.2s; z-index: 2;
+  }
+  .post-like-btn:hover, .post-like-btn.liked { border-color: var(--red); color: var(--red); }
+  .post-like-btn.liked .heart { animation: heartbeat 0.4s ease; }
+  @keyframes heartbeat { 0%,100%{transform:scale(1)} 50%{transform:scale(1.3)} }
+
+  .post-body { padding: 18px; flex: 1; display: flex; flex-direction: column; }
+  .post-cat {
+    font-family: 'Space Mono'; font-size: 10px; letter-spacing: 0.15em;
+    color: var(--gold); text-transform: uppercase; margin-bottom: 8px;
+  }
+  .post-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(16px,1.8vw,20px); font-weight: 600; line-height: 1.3;
+    color: var(--text); margin-bottom: 10px;
+    transition: color 0.2s;
+  }
+  .post-card:hover .post-title { color: var(--gold); }
+  .post-excerpt { font-size: 13px; color: var(--text2); line-height: 1.6; flex: 1; }
+  .post-meta {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--text3);
+  }
+  .post-author { display: flex; align-items: center; gap: 8px; }
+  .author-av {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--glow); border: 1px solid rgba(201,168,76,0.3);
+    display: grid; place-items: center; font-size: 10px; color: var(--gold); font-weight: 600;
+  }
+  .post-stats { display: flex; gap: 12px; align-items: center; }
+  .post-stat { display: flex; align-items: center; gap: 4px; }
+
+  /* ===== CATEGORIES ===== */
+  .categories-section { padding: 0 clamp(16px,4vw,48px) 80px; }
+  .cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+  .cat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 16px;
+    cursor: pointer; transition: all 0.25s; text-align: center;
+  }
+  .cat-card:hover { border-color: var(--gold); background: var(--glow); transform: translateY(-3px); }
+  .cat-card.active { border-color: var(--gold); background: var(--glow); }
+  .cat-icon { font-size: 24px; margin-bottom: 8px; }
+  .cat-name { font-size: 13px; font-weight: 500; }
+  .cat-count { font-size: 11px; color: var(--text3); font-family: 'Space Mono'; margin-top: 2px; }
+
+  /* ===== FILTERS ===== */
+  .filter-bar {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px;
+  }
+  .filter-btn {
+    padding: 7px 16px; border-radius: 20px; font-size: 12px;
+    font-family: 'Space Mono'; letter-spacing: 0.05em;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text2); cursor: pointer; transition: all 0.2s;
+  }
+  .filter-btn:hover, .filter-btn.active {
+    background: var(--glow); border-color: var(--gold); color: var(--gold);
+  }
+
+  /* ===== TRENDING ===== */
+  .trending-section { padding: 0 clamp(16px,4vw,48px) 80px; }
+  .trending-list { display: flex; flex-direction: column; gap: 12px; }
+  .trending-item {
+    display: flex; gap: 16px; align-items: center;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px;
+    cursor: pointer; transition: all 0.25s;
+  }
+  .trending-item:hover { border-color: var(--gold); transform: translateX(4px); }
+  .trending-num {
+    font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 700;
+    color: rgba(201,168,76,0.2); min-width: 36px; line-height: 1; text-align: center;
+  }
+  .trending-img { width: 64px; height: 48px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+  .trending-info { flex: 1; }
+  .trending-title { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.4; margin-bottom: 4px; }
+  .trending-meta { font-size: 11px; color: var(--text3); font-family: 'Space Mono'; }
+
+  /* ===== NEWSLETTER ===== */
+  .newsletter-section {
+    margin: 0 clamp(16px,4vw,48px) 80px;
+    background: linear-gradient(135deg, rgba(201,168,76,0.08), rgba(79,195,247,0.05));
+    border: 1px solid rgba(201,168,76,0.2); border-radius: var(--radius2);
+    padding: clamp(32px,5vw,60px) clamp(24px,5vw,60px);
+    display: flex; align-items: center; gap: 40px; flex-wrap: wrap;
+    position: relative; overflow: hidden;
+  }
+  .newsletter-section::before {
+    content: '✦'; position: absolute; right: 40px; top: 20px;
+    font-size: 80px; color: rgba(201,168,76,0.06); pointer-events: none;
+  }
+  .newsletter-text { flex: 1; min-width: 200px; }
+  .newsletter-text h3 {
+    font-family: 'Cormorant Garamond', serif; font-size: clamp(22px,3vw,34px);
+    font-weight: 400; margin-bottom: 8px;
+  }
+  .newsletter-text p { font-size: 14px; color: var(--text2); }
+  .newsletter-form { display: flex; gap: 10px; flex-wrap: wrap; }
+  .newsletter-form input {
+    padding: 12px 18px; border-radius: 10px; border: 1px solid var(--border2);
+    background: var(--surface2); color: var(--text); font-family: 'Outfit'; font-size: 14px;
+    outline: none; transition: border-color 0.2s; min-width: 220px;
+  }
+  .newsletter-form input:focus { border-color: var(--gold); }
+  .newsletter-form input::placeholder { color: var(--text3); }
+
+  /* ===== SINGLE POST VIEW ===== */
+  .post-view {
+    padding: 100px clamp(16px,4vw,48px) 80px;
+    max-width: 800px; margin: 0 auto;
+  }
+  .post-view-header { margin-bottom: 32px; }
+  .back-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 16px; color: var(--text2); cursor: pointer;
+    font-size: 13px; margin-bottom: 28px; transition: all 0.2s;
+  }
+  .back-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .post-view-cat {
+    font-family: 'Space Mono'; font-size: 11px; letter-spacing: 0.2em;
+    color: var(--gold); text-transform: uppercase; margin-bottom: 12px;
+  }
+  .post-view-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(28px, 5vw, 52px); font-weight: 400; line-height: 1.15;
+    margin-bottom: 20px; letter-spacing: -0.01em;
+  }
+  .post-view-meta {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding-bottom: 20px; border-bottom: 1px solid var(--border);
+    font-size: 13px; color: var(--text2);
+  }
+  .post-view-meta .author-av { width: 36px; height: 36px; font-size: 13px; }
+  .post-view-hero {
+    width: 100%; height: clamp(200px, 35vw, 440px);
+    object-fit: cover; border-radius: var(--radius2);
+    margin: 28px 0; border: 1px solid var(--border);
+  }
+  .post-view-content {
+    font-size: 16px; line-height: 1.85; color: rgba(232,228,220,0.85);
+  }
+  .post-view-content p { margin-bottom: 20px; }
+  .post-view-content h2 {
+    font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 600;
+    color: var(--text); margin: 36px 0 16px;
+  }
+  .post-view-content blockquote {
+    border-left: 3px solid var(--gold); padding: 16px 20px;
+    margin: 28px 0; background: var(--glow); border-radius: 0 8px 8px 0;
+    font-family: 'Cormorant Garamond', serif; font-size: 20px; font-style: italic;
+    color: var(--gold2);
+  }
+  .post-view-tags { display: flex; gap: 8px; flex-wrap: wrap; margin: 32px 0; }
+  .post-tag {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 14px; font-size: 12px;
+    color: var(--text2); font-family: 'Space Mono';
+  }
+
+  /* ===== COMMENTS ===== */
+  .comments-section { margin-top: 48px; }
+  .comments-title {
+    font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 400;
+    margin-bottom: 24px; display: flex; align-items: center; gap: 12px;
+  }
+  .comments-count {
+    background: var(--glow); border: 1px solid rgba(201,168,76,0.3);
+    color: var(--gold); font-size: 12px; padding: 3px 10px; border-radius: 20px;
+    font-family: 'Space Mono';
+  }
+  .comment-form {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius2); padding: 20px; margin-bottom: 28px;
+  }
+  .comment-form textarea {
+    width: 100%; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px; color: var(--text);
+    font-family: 'Outfit'; font-size: 14px; resize: none; outline: none;
+    transition: border-color 0.2s; min-height: 100px; line-height: 1.6;
+  }
+  .comment-form textarea:focus { border-color: var(--gold); }
+  .comment-form textarea::placeholder { color: var(--text3); }
+  .comment-form-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+  .btn-sm {
+    padding: 9px 20px; border-radius: 8px; font-family: 'Outfit'; font-size: 13px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn-sm.primary { background: var(--gold); color: var(--bg); border: none; }
+  .btn-sm.primary:hover { background: var(--gold2); }
+  .btn-sm.ghost { background: none; border: 1px solid var(--border); color: var(--text2); }
+  .btn-sm.ghost:hover { border-color: var(--gold); color: var(--gold); }
+
+  .comments-list { display: flex; flex-direction: column; gap: 16px; }
+  .comment-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 18px; position: relative;
+  }
+  .comment-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .comment-av {
+    width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border2);
+    display: grid; place-items: center; font-size: 11px; font-weight: 600;
+    background: var(--glow); color: var(--gold); flex-shrink: 0;
+  }
+  .comment-name { font-size: 14px; font-weight: 500; }
+  .comment-time { font-size: 11px; color: var(--text3); font-family: 'Space Mono'; }
+  .comment-text { font-size: 14px; color: var(--text2); line-height: 1.6; }
+  .comment-actions { display: flex; gap: 12px; margin-top: 12px; }
+  .comment-action-btn {
+    background: none; border: none; color: var(--text3); font-size: 12px;
+    cursor: pointer; display: flex; align-items: center; gap: 4px;
+    transition: color 0.2s; font-family: 'Outfit';
+  }
+  .comment-action-btn:hover { color: var(--gold); }
+  .comment-delete-btn:hover { color: var(--red) !important; }
+  .reply-form {
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+    display: none;
+  }
+  .reply-form.open { display: block; }
+  .reply-form textarea {
+    width: 100%; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; color: var(--text);
+    font-family: 'Outfit'; font-size: 13px; resize: none; outline: none;
+    transition: border-color 0.2s; min-height: 70px;
+  }
+  .reply-form textarea:focus { border-color: var(--gold); }
+  .replies { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+  .reply-item { display: flex; gap: 10px; }
+  .reply-item .comment-av { width: 26px; height: 26px; font-size: 9px; }
+  .reply-content { flex: 1; }
+  .reply-name { font-size: 12px; font-weight: 500; color: var(--text); }
+  .reply-text { font-size: 13px; color: var(--text2); margin-top: 3px; line-height: 1.5; }
+  .reply-time { font-size: 10px; color: var(--text3); font-family: 'Space Mono'; }
+
+  /* ===== ADMIN PANEL ===== */
+  .admin-panel { padding: 100px clamp(16px,4vw,48px) 80px; }
+  .admin-header { margin-bottom: 40px; }
+  .admin-header h2 {
+    font-family: 'Cormorant Garamond', serif; font-size: clamp(28px,4vw,44px);
+    font-weight: 400; margin-bottom: 6px;
+  }
+  .admin-header p { color: var(--text2); font-size: 14px; }
+
+  .admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 16px; margin-bottom: 40px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+    transition: all 0.25s;
+  }
+  .stat-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+  .stat-value {
+    font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 700;
+    color: var(--gold); line-height: 1;
+  }
+  .stat-label { font-size: 13px; color: var(--text2); margin-top: 4px; }
+  .stat-change { font-size: 11px; color: var(--green); font-family: 'Space Mono'; margin-top: 6px; }
+
+  .admin-tabs { display: flex; gap: 4px; margin-bottom: 28px; border-bottom: 1px solid var(--border); }
+  .admin-tab {
+    padding: 10px 20px; background: none; border: none; border-bottom: 2px solid transparent;
+    color: var(--text2); font-family: 'Outfit'; font-size: 14px; cursor: pointer;
+    transition: all 0.2s; margin-bottom: -1px;
+  }
+  .admin-tab:hover { color: var(--text); }
+  .admin-tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  .admin-content { display: none; }
+  .admin-content.active { display: block; animation: fadeIn 0.3s ease; }
+
+  /* ===== POST FORM ===== */
+  .post-form {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius2); padding: 28px;
+  }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media(max-width:600px){ .form-row { grid-template-columns: 1fr; } }
+  .form-group { margin-bottom: 20px; }
+  .form-group label {
+    display: block; font-size: 12px; letter-spacing: 0.1em;
+    color: var(--text2); font-family: 'Space Mono'; text-transform: uppercase; margin-bottom: 8px;
+  }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 16px; color: var(--text);
+    font-family: 'Outfit'; font-size: 14px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--gold); }
+  .form-group select option { background: var(--bg2); }
+  .form-group textarea { resize: vertical; min-height: 120px; line-height: 1.6; }
+  .form-group input::placeholder, .form-group textarea::placeholder { color: var(--text3); }
+  .img-preview {
+    width: 100%; height: 160px; border-radius: 10px; object-fit: cover;
+    border: 1px solid var(--border); margin-top: 10px; display: none;
+  }
+
+  /* ===== MANAGE TABLE ===== */
+  .manage-table { width: 100%; border-collapse: collapse; }
+  .manage-table th {
+    text-align: left; padding: 10px 14px; font-size: 11px; letter-spacing: 0.1em;
+    color: var(--text3); font-family: 'Space Mono'; text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+  }
+  .manage-table td {
+    padding: 14px 14px; font-size: 13px; color: var(--text2);
+    border-bottom: 1px solid var(--border); vertical-align: middle;
+  }
+  .manage-table tr:hover td { background: var(--surface); }
+  .table-title { color: var(--text); font-weight: 500; font-size: 14px; }
+  .action-btns { display: flex; gap: 6px; }
+  .action-btn {
+    padding: 5px 12px; border-radius: 6px; font-size: 11px; cursor: pointer;
+    font-family: 'Outfit'; transition: all 0.2s; border: 1px solid;
+  }
+  .action-btn.edit { border-color: var(--cyan); color: var(--cyan); background: rgba(79,195,247,0.05); }
+  .action-btn.edit:hover { background: rgba(79,195,247,0.15); }
+  .action-btn.delete { border-color: var(--red); color: var(--red); background: rgba(239,83,80,0.05); }
+  .action-btn.delete:hover { background: rgba(239,83,80,0.15); }
+  .status-badge {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 10px; font-family: 'Space Mono'; letter-spacing: 0.05em;
+  }
+  .status-badge.published { background: rgba(102,187,106,0.15); color: var(--green); border: 1px solid rgba(102,187,106,0.3); }
+  .status-badge.draft { background: rgba(255,255,255,0.05); color: var(--text3); border: 1px solid var(--border); }
+
+  /* ===== LOGIN MODAL ===== */
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 300;
+    background: rgba(3,5,8,0.85); backdrop-filter: blur(20px);
+    display: none; place-items: center; padding: 20px;
+  }
+  .modal-overlay.open { display: grid; animation: fadeIn 0.2s ease; }
+  .modal {
+    background: rgba(8,12,20,0.98); border: 1px solid var(--border2);
+    border-radius: var(--radius2); padding: clamp(24px,4vw,40px);
+    width: 100%; max-width: 420px;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.8);
+    animation: modalIn 0.3s ease;
+    position: relative;
+  }
+  @keyframes modalIn { from{opacity:0;transform:scale(0.95) translateY(10px)} to{opacity:1;transform:scale(1) translateY(0)} }
+  .modal-close {
+    position: absolute; top: 16px; right: 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    width: 32px; height: 32px; cursor: pointer; color: var(--text2); font-size: 16px;
+    display: grid; place-items: center; transition: all 0.2s;
+  }
+  .modal-close:hover { color: var(--red); border-color: var(--red); }
+  .modal h3 {
+    font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 400;
+    margin-bottom: 6px;
+  }
+  .modal p { font-size: 13px; color: var(--text2); margin-bottom: 24px; }
+  .modal-tabs { display: flex; gap: 4px; margin-bottom: 24px; }
+  .modal-tab {
+    flex: 1; padding: 8px; border-radius: 8px; background: var(--surface);
+    border: 1px solid var(--border); color: var(--text2); cursor: pointer;
+    font-family: 'Outfit'; font-size: 13px; transition: all 0.2s;
+  }
+  .modal-tab.active { background: var(--glow); border-color: var(--gold); color: var(--gold); }
+  .modal-form { display: none; flex-direction: column; gap: 14px; }
+  .modal-form.active { display: flex; animation: fadeIn 0.2s ease; }
+  .modal-input {
+    width: 100%; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 13px 16px; color: var(--text);
+    font-family: 'Outfit'; font-size: 14px; outline: none; transition: border-color 0.2s;
+  }
+  .modal-input:focus { border-color: var(--gold); }
+  .modal-input::placeholder { color: var(--text3); }
+  .modal-error {
+    background: rgba(239,83,80,0.1); border: 1px solid rgba(239,83,80,0.3);
+    border-radius: 8px; padding: 10px 14px; font-size: 12px; color: var(--red);
+    display: none;
+  }
+  .modal-error.show { display: block; animation: fadeIn 0.2s ease; }
+  .modal-success {
+    background: rgba(102,187,106,0.1); border: 1px solid rgba(102,187,106,0.3);
+    border-radius: 8px; padding: 10px 14px; font-size: 12px; color: var(--green); display: none;
+  }
+  .modal-success.show { display: block; animation: fadeIn 0.2s ease; }
+
+  /* ===== TOAST ===== */
+  .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 400; display: flex; flex-direction: column; gap: 8px; }
+  .toast {
+    background: rgba(8,12,20,0.95); backdrop-filter: blur(16px);
+    border: 1px solid var(--border2); border-radius: var(--radius);
+    padding: 13px 18px; font-size: 13px; color: var(--text);
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    animation: toastIn 0.3s ease;
+    min-width: 240px; max-width: 320px;
+  }
+  @keyframes toastIn { from{opacity:0;transform:translateX(40px)} to{opacity:1;transform:translateX(0)} }
+  .toast.success { border-color: rgba(102,187,106,0.4); }
+  .toast.error { border-color: rgba(239,83,80,0.4); }
+  .toast-icon { font-size: 16px; }
+
+  /* ===== PROFILE PAGE ===== */
+  .profile-section { padding: 100px clamp(16px,4vw,48px) 80px; }
+  .profile-header {
+    display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap;
+    margin-bottom: 40px; padding-bottom: 40px; border-bottom: 1px solid var(--border);
+  }
+  .profile-avatar {
+    width: 88px; height: 88px; border-radius: 50%;
+    background: var(--glow); border: 2px solid var(--gold);
+    display: grid; place-items: center; font-size: 32px; font-weight: 700;
+    color: var(--gold); flex-shrink: 0;
+  }
+  .profile-info { flex: 1; }
+  .profile-name { font-family: 'Cormorant Garamond', serif; font-size: 36px; font-weight: 400; }
+  .profile-email { color: var(--text2); font-size: 14px; margin-top: 4px; }
+  .profile-bio { color: var(--text2); font-size: 14px; line-height: 1.6; margin-top: 10px; max-width: 400px; }
+  .profile-stats { display: flex; gap: 24px; margin-top: 16px; }
+  .profile-stat { text-align: center; }
+  .profile-stat-val { font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 600; color: var(--gold); }
+  .profile-stat-label { font-size: 11px; color: var(--text3); font-family: 'Space Mono'; letter-spacing: 0.1em; }
+
+  /* ===== FOOTER ===== */
+  footer {
+    padding: 48px clamp(16px,4vw,48px) 32px;
+    border-top: 1px solid var(--border); text-align: center;
+  }
+  .footer-logo {
+    font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 700;
+    color: var(--gold); margin-bottom: 12px; letter-spacing: 0.1em;
+  }
+  .footer-sub { font-size: 13px; color: var(--text3); margin-bottom: 24px; }
+  .footer-links { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin-bottom: 32px; }
+  .footer-link { font-size: 12px; color: var(--text3); text-decoration: none; transition: color 0.2s; cursor: pointer; }
+  .footer-link:hover { color: var(--gold); }
+  .footer-copy { font-size: 11px; color: var(--text3); font-family: 'Space Mono'; }
+
+  /* ===== READING PROGRESS ===== */
+  .reading-progress {
+    position: fixed; top: 0; left: 0; z-index: 200;
+    height: 2px; background: linear-gradient(90deg, var(--gold), var(--cyan));
+    transition: width 0.1s; width: 0%;
+  }
+
+  /* ===== BACK TO TOP ===== */
+  .back-to-top {
+    position: fixed; bottom: 24px; left: 24px; z-index: 100;
+    width: 40px; height: 40px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border2);
+    color: var(--gold); cursor: pointer; font-size: 16px;
+    display: none; place-items: center; transition: all 0.25s;
+  }
+  .back-to-top:hover { background: var(--glow); transform: translateY(-2px); }
+  .back-to-top.visible { display: grid; animation: fadeIn 0.3s ease; }
+
+  /* ===== PAGE TRANSITIONS ===== */
+  .page { display: none; }
+  .page.active { display: block; animation: pageIn 0.4s ease; }
+  @keyframes pageIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  /* ===== EMPTY STATE ===== */
+  .empty-state {
+    text-align: center; padding: 60px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  .empty-icon { font-size: 48px; opacity: 0.4; }
+  .empty-state h3 { font-family: 'Cormorant Garamond', serif; font-size: 24px; }
+  .empty-state p { color: var(--text2); font-size: 14px; max-width: 320px; line-height: 1.6; }
+
+  /* ===== PULSE ANIMATION ===== */
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(201,168,76,0.4)} 70%{box-shadow:0 0 0 10px rgba(201,168,76,0)} }
+
+  /* ===== LOADING ===== */
+  .loading-dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--gold); animation: blink 1.2s ease infinite;
+    margin: 0 2px;
+  }
+  .loading-dot:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,80%,100%{opacity:0;transform:scale(0.8)} 40%{opacity:1;transform:scale(1)} }
+
+  /* Overflow table wrap on mobile */
+  @media(max-width:640px){
+    .table-wrap { overflow-x: auto; }
+    .manage-table { min-width: 540px; }
+  }
+
+  /* star rating */
+  .stars { color: var(--gold); font-size: 12px; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div class="reading-progress" id="readingProgress"></div>
+
+<!-- ===== NAV ===== -->
+<nav id="navbar">
+  <div class="nav-logo" onclick="navigate('home')">
+    LUMINA
+    <span>Est. 2025 · Blog Platform</span>
+  </div>
+  <div class="nav-center" id="navCenter">
+    <button class="nav-btn active" onclick="navigate('home',this)">Home</button>
+    <button class="nav-btn" onclick="navigate('explore',this)">Explore</button>
+    <button class="nav-btn" onclick="navigate('trending',this)">Trending</button>
+    <button class="nav-btn" onclick="navigate('about',this)">About</button>
+  </div>
+  <div class="nav-right">
+    <button class="nav-search-btn" onclick="toggleSearch()" title="Search">⌕</button>
+    <div id="authArea"></div>
+  </div>
+  <button class="hamburger" id="hamburger" onclick="toggleMobile()">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<div class="mobile-menu" id="mobileMenu">
+  <button class="nav-btn" onclick="navigate('home');toggleMobile()">🏠 Home</button>
+  <button class="nav-btn" onclick="navigate('explore');toggleMobile()">🧭 Explore</button>
+  <button class="nav-btn" onclick="navigate('trending');toggleMobile()">🔥 Trending</button>
+  <button class="nav-btn" onclick="navigate('about');toggleMobile()">ℹ About</button>
+</div>
+
+<!-- ===== SEARCH OVERLAY ===== -->
+<div class="search-overlay" id="searchOverlay">
+  <div class="search-box">
+    <span style="font-size:20px;color:var(--text3)">⌕</span>
+    <input type="text" placeholder="Search articles, topics, authors…" id="searchInput" oninput="doSearch(this.value)" autofocus>
+    <button class="search-close" onclick="toggleSearch()">✕</button>
+  </div>
+  <div class="search-results" id="searchResults"></div>
+  <div class="search-suggestions" id="searchSuggestions">
+    <h4>Trending searches</h4>
+    <div class="suggestion-tags" id="suggestionTags"></div>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div id="app">
+  <!-- HOME PAGE -->
+  <div class="page active" id="page-home">
+    <section class="hero">
+      <div class="hero-label">✦ Welcome to Lumina</div>
+      <h1>Stories that <em>illuminate</em><br>your world.</h1>
+      <p class="hero-sub">A curated space where ideas breathe, voices resonate, and every article opens a new window to the world.</p>
+      <div class="hero-actions">
+        <button class="btn-primary" onclick="navigate('explore')">Explore Articles</button>
+        <button class="btn-ghost" onclick="openLogin()">Join the Community</button>
+      </div>
+      <div class="hero-visual" id="heroVisual"></div>
+    </section>
+
+    <!-- Categories -->
+    <section class="categories-section">
+      <div class="section-header">
+        <div>
+          <div class="section-label">Browse by Topic</div>
+          <h2 class="section-title">Choose your <span>passion</span></h2>
+        </div>
+      </div>
+      <div class="cat-grid" id="catGrid"></div>
+    </section>
+
+    <!-- Featured Posts -->
+    <section class="posts-section">
+      <div class="section-header">
+        <div>
+          <div class="section-label">Editor's Picks</div>
+          <h2 class="section-title">Featured <span>Stories</span></h2>
+        </div>
+        <button class="see-all" onclick="navigate('explore')">View all →</button>
+      </div>
+      <div class="featured-grid" id="featuredGrid"></div>
+      <div class="posts-row" id="homePostsRow" style="margin-top:16px"></div>
+    </section>
+
+    <!-- Trending -->
+    <section class="trending-section">
+      <div class="section-header">
+        <div>
+          <div class="section-label">This Week</div>
+          <h2 class="section-title">What's <span>Trending</span></h2>
+        </div>
+      </div>
+      <div class="trending-list" id="trendingList"></div>
+    </section>
+
+    <!-- Newsletter -->
+    <div class="newsletter-section">
+      <div class="newsletter-text">
+        <h3>Never miss a story</h3>
+        <p>Get curated articles delivered to your inbox every week.</p>
+      </div>
+      <form class="newsletter-form" onsubmit="subscribeNewsletter(event)">
+        <input type="email" placeholder="Your email address" required id="nlEmail">
+        <button type="submit" class="btn-primary">Subscribe →</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- EXPLORE PAGE -->
+  <div class="page" id="page-explore">
+    <div style="padding:100px clamp(16px,4vw,48px) 80px">
+      <div class="section-header">
+        <div>
+          <div class="section-label">All Articles</div>
+          <h2 class="section-title">Explore <span>everything</span></h2>
+        </div>
+      </div>
+      <div class="filter-bar" id="exploreFilters"></div>
+      <div class="posts-row" id="exploreGrid"></div>
+    </div>
+  </div>
+
+  <!-- TRENDING PAGE -->
+  <div class="page" id="page-trending">
+    <div style="padding:100px clamp(16px,4vw,48px) 80px">
+      <div class="section-header">
+        <div>
+          <div class="section-label">Hot Right Now</div>
+          <h2 class="section-title">Trending <span>Articles</span></h2>
+        </div>
+      </div>
+      <div class="trending-list" id="trendingListFull"></div>
+    </div>
+  </div>
+
+  <!-- SINGLE POST PAGE -->
+  <div class="page" id="page-post">
+    <div class="post-view" id="postView"></div>
+  </div>
+
+  <!-- ADMIN PAGE -->
+  <div class="page" id="page-admin">
+    <div class="admin-panel">
+      <div class="admin-header">
+        <h2>⚡ Admin Dashboard</h2>
+        <p>Manage your blog content, users and settings</p>
+      </div>
+      <div class="admin-stats" id="adminStats"></div>
+      <div class="admin-tabs">
+        <button class="admin-tab active" onclick="switchAdminTab('create',this)">+ New Post</button>
+        <button class="admin-tab" onclick="switchAdminTab('manage',this)">Manage Posts</button>
+        <button class="admin-tab" onclick="switchAdminTab('comments',this)">Comments</button>
+        <button class="admin-tab" onclick="switchAdminTab('users',this)">Users</button>
+      </div>
+      <div class="admin-content active" id="adminCreate">
+        <div class="post-form">
+          <h3 style="font-family:'Cormorant Garamond',serif;font-size:22px;margin-bottom:22px;font-weight:400">Create New Article</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Title</label>
+              <input type="text" id="aTitle" placeholder="Enter article title…">
+            </div>
+            <div class="form-group">
+              <label>Category</label>
+              <select id="aCat">
+                <option value="Technology">Technology</option>
+                <option value="Lifestyle">Lifestyle</option>
+                <option value="Travel">Travel</option>
+                <option value="Food">Food</option>
+                <option value="Art & Design">Art & Design</option>
+                <option value="Science">Science</option>
+                <option value="Business">Business</option>
+                <option value="Health">Health</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Image URL</label>
+            <input type="url" id="aImg" placeholder="https://…" oninput="previewImg(this.value)">
+            <img id="imgPreview" class="img-preview" alt="Preview">
+          </div>
+          <div class="form-group">
+            <label>Excerpt (short description)</label>
+            <input type="text" id="aExcerpt" placeholder="Brief summary of the article…">
+          </div>
+          <div class="form-group">
+            <label>Content</label>
+            <textarea id="aContent" rows="8" placeholder="Write your article content here…"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Tags (comma separated)</label>
+              <input type="text" id="aTags" placeholder="tech, ai, future">
+            </div>
+            <div class="form-group">
+              <label>Read Time (minutes)</label>
+              <input type="number" id="aReadTime" placeholder="5" min="1" max="60">
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn-primary" onclick="publishPost()">Publish Article</button>
+            <button class="btn-ghost" style="padding:13px 28px;border-radius:10px;font-family:'Outfit';font-size:14px;cursor:pointer" onclick="saveDraft()">Save Draft</button>
+          </div>
+        </div>
+      </div>
+      <div class="admin-content" id="adminManage">
+        <div class="table-wrap">
+          <table class="manage-table" id="manageTable">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Category</th>
+                <th>Status</th>
+                <th>Views</th>
+                <th>Comments</th>
+                <th>Date</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="manageBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="admin-content" id="adminComments">
+        <div class="comments-list" id="adminCommentsList"></div>
+      </div>
+      <div class="admin-content" id="adminUsers">
+        <div class="table-wrap">
+          <table class="manage-table" id="usersTable">
+            <thead>
+              <tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Posts</th></tr>
+            </thead>
+            <tbody id="usersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE PAGE -->
+  <div class="page" id="page-profile">
+    <div class="profile-section">
+      <div class="profile-header" id="profileHeader"></div>
+      <div class="section-label" style="margin-bottom:16px">Your Articles</div>
+      <div class="posts-row" id="profilePosts"></div>
+    </div>
+  </div>
+
+  <!-- ABOUT PAGE -->
+  <div class="page" id="page-about">
+    <div style="padding:100px clamp(16px,4vw,48px) 80px;max-width:720px">
+      <div class="section-label" style="margin-bottom:16px">About Lumina</div>
+      <h2 style="font-family:'Cormorant Garamond',serif;font-size:clamp(32px,5vw,56px);font-weight:300;line-height:1.1;margin-bottom:24px">A platform built for <em style="color:var(--gold);font-style:italic">storytellers</em></h2>
+      <p style="font-size:16px;color:var(--text2);line-height:1.8;margin-bottom:20px">Lumina is a cinematic blog platform where writers, thinkers, and creators share ideas that matter. Every article is a new world, every comment a conversation worth having.</p>
+      <p style="font-size:16px;color:var(--text2);line-height:1.8;margin-bottom:40px">We believe in beautiful writing, honest dialogue, and the power of a well-told story. Whether you're a seasoned journalist or a curious newcomer, Lumina is your stage.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:16px;margin-bottom:48px" id="aboutStats"></div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius2);padding:28px">
+        <h3 style="font-family:'Cormorant Garamond',serif;font-size:24px;margin-bottom:16px;font-weight:400">Our Values</h3>
+        <div style="display:flex;flex-direction:column;gap:14px" id="valuesList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== FOOTER ===== -->
+<footer>
+  <div class="footer-logo">LUMINA</div>
+  <p class="footer-sub">Illuminating stories since 2025</p>
+  <div class="footer-links">
+    <span class="footer-link" onclick="navigate('home')">Home</span>
+    <span class="footer-link" onclick="navigate('explore')">Explore</span>
+    <span class="footer-link" onclick="navigate('about')">About</span>
+    <span class="footer-link" onclick="openLogin()">Sign In</span>
+  </div>
+  <p class="footer-copy">© 2025 LUMINA. Crafted with ♥ | All rights reserved.</p>
+</footer>
+
+<!-- ===== LOGIN MODAL ===== -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeLogin()">✕</button>
+    <h3>Welcome back</h3>
+    <p>Sign in to your Lumina account</p>
+    <div class="modal-tabs">
+      <button class="modal-tab active" onclick="switchModalTab('login',this)">Sign In</button>
+      <button class="modal-tab" onclick="switchModalTab('register',this)">Register</button>
+    </div>
+    <div class="modal-error" id="loginError"></div>
+    <div class="modal-success" id="loginSuccess"></div>
+    <form class="modal-form active" id="formLogin" onsubmit="doLogin(event)">
+      <input type="email" class="modal-input" id="loginEmail" placeholder="Email address" required>
+      <input type="password" class="modal-input" id="loginPass" placeholder="Password" required>
+      <button type="submit" class="btn-primary" style="padding:13px">Sign In →</button>
+    </form>
+    <form class="modal-form" id="formRegister" onsubmit="doRegister(event)">
+      <input type="text" class="modal-input" id="regName" placeholder="Full name" required>
+      <input type="email" class="modal-input" id="regEmail" placeholder="Email address" required>
+      <input type="password" class="modal-input" id="regPass" placeholder="Password (min 6 chars)" required minlength="6">
+      <button type="submit" class="btn-primary" style="padding:13px">Create Account →</button>
+    </form>
+  </div>
+</div>
+
+<!-- ===== USER DROPDOWN ===== -->
+<div class="user-menu" id="userMenu"></div>
+
+<!-- ===== TOAST CONTAINER ===== -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Back to Top -->
+<button class="back-to-top" id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<script>
+// ============================================================
+// DATA STORE
+// ============================================================
+const USERS = [
+  {
+    id: 1,
+    name: 'Bhavyasree Thadaka',
+    email: 'thadakabhavyasree@gmail.com',
+    password: 'pandu@0607',
+    role: 'admin',
+    bio: 'Founder & Editor-in-Chief at Lumina. Passionate about storytelling and design.',
+    joined: '2024-01-15',
+    avatar: 'BT'
+  },
+  {
+    id: 2,
+    name: 'Arjun Mehta',
+    email: 'arjun.mehta@gmail.com',
+    password: 'arjun@2025',
+    role: 'user',
+    bio: 'Tech writer and AI enthusiast. Writing about the future, one article at a time.',
+    joined: '2024-03-22',
+    avatar: 'AM'
+  },
+  {
+    id: 3,
+    name: 'Priya Nair',
+    email: 'priya.nair@gmail.com',
+    password: 'priya@2025',
+    role: 'user',
+    bio: 'Travel blogger and food lover. Currently in love with South Indian cuisine.',
+    joined: '2024-05-10',
+    avatar: 'PN'
+  },
+  {
+    id: 4,
+    name: 'Rahul Sharma',
+    email: 'rahul@example.com',
+    password: 'rahul@123',
+    role: 'user',
+    bio: 'Business writer covering startups and entrepreneurship from Hyderabad.',
+    joined: '2024-07-03',
+    avatar: 'RS'
+  }
+];
+
+const CATEGORIES = [
+  { name: 'Technology', icon: '💻', count: 0 },
+  { name: 'Lifestyle', icon: '✨', count: 0 },
+  { name: 'Travel', icon: '🗺️', count: 0 },
+  { name: 'Food', icon: '🍜', count: 0 },
+  { name: 'Art & Design', icon: '🎨', count: 0 },
+  { name: 'Science', icon: '🔬', count: 0 },
+  { name: 'Business', icon: '📈', count: 0 },
+  { name: 'Health', icon: '💚', count: 0 },
+];
+
+let POSTS = [
+  {
+    id: 1, authorId: 1, status: 'published',
+    title: 'The Future of Artificial Intelligence: A Deep Dive',
+    category: 'Technology',
+    excerpt: 'Exploring how generative AI is reshaping industries and what it means for the next decade of human creativity.',
+    content: `<p>Artificial intelligence has moved from science fiction to our everyday lives at a breathtaking pace. From the assistant in your pocket to the algorithms curating your social feed, AI is everywhere — and its reach is only expanding.</p>
+    <h2>The Generative Revolution</h2>
+    <p>The rise of generative AI models has been nothing short of extraordinary. These systems can now create poetry, write code, compose music, and generate photorealistic images. But what does this mean for human creativity?</p>
+    <blockquote>The question isn't whether AI can be creative — it clearly can. The real question is what role human consciousness plays when machines can dream.</blockquote>
+    <p>Some fear displacement; others see collaboration. The most compelling future is one where AI amplifies human potential rather than replacing it. A surgeon guided by AI diagnostics, a writer whose first draft is refined by intelligent suggestions — these are the partnerships that will define the next decade.</p>
+    <h2>What Comes Next</h2>
+    <p>The next frontier is multimodal AI — systems that can seamlessly understand and generate text, images, audio, and video simultaneously. Combined with advances in reasoning and planning, we're approaching AI that can act as a genuine cognitive partner.</p>
+    <p>Whether that future is utopian or dystopian depends entirely on the choices we make today — in regulation, in design, and in the values we embed into these powerful systems.</p>`,
+    image: 'https://images.unsplash.com/photo-1677442135703-1787eea5ce01?w=800&auto=format&fit=crop',
+    tags: ['AI', 'Technology', 'Future', 'Machine Learning'],
+    readTime: 6, views: 3241, likes: 148, featured: true,
+    date: '2025-05-12',
+    comments: [
+      { id: 1, userId: 2, text: 'Fantastic read! The point about multimodal AI is spot on. We\'re really entering uncharted territory.', date: '2025-05-13', likes: 12, replies: [{userId:3,text:'Agreed! The collaboration aspect is what excites me most.',date:'2025-05-13'}] },
+      { id: 2, userId: 3, text: 'I appreciate the balanced perspective. The "amplify rather than replace" framing gives me hope.', date: '2025-05-14', likes: 8, replies: [] },
+    ]
+  },
+  {
+    id: 2, authorId: 3, status: 'published',
+    title: 'The Hidden Temples of Kerala: A Journey Within',
+    category: 'Travel',
+    excerpt: 'Beyond the backwaters and beaches lies a spiritual Kerala waiting to be discovered — ancient temples that breathe history.',
+    content: `<p>Kerala is a state of incredible contrasts — lush greenery and shimmering backwaters, spice-laden breezes and ancient stone. But beyond the tourist brochures lies a Kerala that few outsiders ever see: a network of centuries-old temples, each hiding stories in their carved corridors.</p>
+    <h2>Padmanabhaswamy Temple</h2>
+    <p>No exploration of Kerala's temples is complete without standing before the magnificent Padmanabhaswamy Temple in Thiruvananthapuram. The 16-foot statue of Lord Vishnu reclining on Ananta the serpent is awe-inspiring, the gold plating catching the flickering oil lamps in ways that feel almost otherworldly.</p>
+    <blockquote>There are places where time moves differently. Padmanabhaswamy is such a place — ancient, humbling, and profoundly alive.</blockquote>
+    <p>The temple's treasure vaults, discovered in 2011, are estimated to be worth hundreds of billions of dollars — making it quite possibly the richest temple in the world. Yet the devotees who queue for darshan care nothing for the gold; they come for something far more precious.</p>
+    <h2>Getting There</h2>
+    <p>The best time to visit Kerala's temples is between October and March, when the monsoon has freshened everything and the heat is bearable. Many temples require specific dress codes — men in dhoti, women in saree or salwar — so plan ahead.</p>`,
+    image: 'https://images.unsplash.com/photo-1602216056096-3b40cc0c9944?w=800&auto=format&fit=crop',
+    tags: ['Kerala', 'Travel', 'Temples', 'India', 'Spirituality'],
+    readTime: 5, views: 2180, likes: 97, featured: true,
+    date: '2025-05-08',
+    comments: [
+      { id: 1, userId: 4, text: 'Kerala is truly magical. The Padmanabhaswamy temple is on my bucket list!', date: '2025-05-09', likes: 5, replies: [] },
+    ]
+  },
+  {
+    id: 3, authorId: 2, status: 'published',
+    title: 'Building Micro-SaaS Products: From Idea to $10K MRR',
+    category: 'Business',
+    excerpt: 'The playbook I used to build and grow three profitable micro-SaaS products with zero venture capital.',
+    content: `<p>The indie hacker dream: a small product, a loyal customer base, and recurring revenue that funds your freedom. I've built three micro-SaaS products over the past three years, and each taught me something the books never told me.</p>
+    <h2>Start with the Problem, Not the Solution</h2>
+    <p>Every successful product I've built started with intense frustration — either mine or someone else's. The first product came from spending 40 minutes every week manually exporting and formatting a report that should have taken 2 minutes. That pain is what customers pay to escape.</p>
+    <blockquote>Your best products live in the gap between what software promises and what it actually delivers.</blockquote>
+    <h2>Pricing is a Statement of Value</h2>
+    <p>I made the classic mistake of underpricing my first product. $9/month felt "fair," but it attracted customers who expected more than $9 worth of support. When I moved to $49/month, something surprising happened — support tickets went down, customer satisfaction went up.</p>
+    <p>Higher pricing attracts customers who see real value in your product. They're invested in making it work. Price accordingly.</p>`,
+    image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&auto=format&fit=crop',
+    tags: ['SaaS', 'Business', 'Startup', 'Indie Hacker'],
+    readTime: 7, views: 1890, likes: 84,
+    date: '2025-05-05',
+    comments: []
+  },
+  {
+    id: 4, authorId: 3, status: 'published',
+    title: 'Hyderabadi Biryani: The Complete Definitive Guide',
+    category: 'Food',
+    excerpt: 'From the dum pukht technique to the perfect saffron ratio — everything you need to make an authentic Hyderabadi biryani at home.',
+    content: `<p>If there is one dish that defines Hyderabad's culinary soul, it is the biryani. Not just any biryani — Hyderabadi biryani, with its distinctive dum cooking technique, fragrant saffron threads, and the perfect marriage of rice and marinated meat.</p>
+    <h2>The Dum Technique</h2>
+    <p>Dum means "breath" in Persian, and dum pukht — cooking on breath — is a technique where partially cooked rice and meat are sealed in a heavy vessel and slow-cooked over gentle heat. The steam that builds inside does all the work, infusing every grain of rice with the essence of spice and meat.</p>
+    <blockquote>A great biryani is not cooked — it's composed. Each element must be perfect before they ever meet.</blockquote>
+    <p>The key is patience. Rush the dum, and you lose everything. The biryani needs time — typically 20-25 minutes on the lowest possible flame — for the flavors to fully marry.</p>`,
+    image: 'https://images.unsplash.com/photo-1563379091339-03246963d48c?w=800&auto=format&fit=crop',
+    tags: ['Food', 'Biryani', 'Hyderabad', 'Recipe', 'Cooking'],
+    readTime: 8, views: 4102, likes: 211,
+    date: '2025-04-29',
+    comments: [
+      { id: 1, userId: 1, text: 'As a Hyderabadi, I approve this guide! The dum technique description is perfect.', date: '2025-04-30', likes: 22, replies: [{userId:3,text:'Thank you! Coming from a local that means so much 😊',date:'2025-04-30'}] },
+    ]
+  },
+  {
+    id: 5, authorId: 1, status: 'published',
+    title: 'The Art of Slow Living in a Fast World',
+    category: 'Lifestyle',
+    excerpt: 'Why slowing down is the most radical act of self-preservation in an age obsessed with productivity and hustle culture.',
+    content: `<p>We live in an era that worships speed. Fast food, fast fashion, fast responses. We measure productivity in output per hour and wear busyness like a badge of honor. But what if the fastest path to a meaningful life is actually the slow one?</p>
+    <h2>The Paradox of Productivity</h2>
+    <p>Study after study shows that beyond a certain threshold, working more hours produces less output — and more errors. Yet the hustle culture narrative persists. Why? Because activity feels like progress, even when it isn't.</p>
+    <blockquote>In the age of distraction, attention is the scarcest resource. Slow living is really just the art of reclaiming it.</blockquote>
+    <p>Slow living isn't about doing less — it's about doing the right things with full presence. It's about choosing depth over breadth, quality over quantity, and being over appearing.</p>`,
+    image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&auto=format&fit=crop',
+    tags: ['Lifestyle', 'Wellness', 'Mindfulness', 'Mental Health'],
+    readTime: 5, views: 2654, likes: 133,
+    date: '2025-04-22',
+    comments: []
+  },
+  {
+    id: 6, authorId: 2, status: 'published',
+    title: 'Quantum Computing: When Theory Becomes Reality',
+    category: 'Science',
+    excerpt: 'The race to quantum supremacy is heating up. Here\'s what the next breakthrough will actually mean for medicine, cryptography, and AI.',
+    content: `<p>Quantum computing has long lived in the realm of theoretical physics and sci-fi speculation. But something has changed. In the past 24 months, breakthroughs at Google, IBM, and a dozen well-funded startups have pushed quantum computing from whiteboard to lab to, in some cases, cloud service.</p>
+    <h2>Why Quantum Matters Now</h2>
+    <p>Classical computers process information as bits — 0 or 1. Quantum computers use qubits, which can exist as 0, 1, or both simultaneously through a property called superposition. Combined with entanglement, this allows quantum computers to explore vast solution spaces simultaneously rather than sequentially.</p>
+    <blockquote>Quantum computing doesn't just do things faster — it does things that are fundamentally impossible for classical computers at any speed.</blockquote>`,
+    image: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=800&auto=format&fit=crop',
+    tags: ['Quantum', 'Science', 'Computing', 'Future'],
+    readTime: 6, views: 1560, likes: 72,
+    date: '2025-04-18',
+    comments: []
+  },
+  {
+    id: 7, authorId: 4, status: 'published',
+    title: 'Designing for Emotion: Why Beautiful Interfaces Convert Better',
+    category: 'Art & Design',
+    excerpt: 'The science and psychology behind why aesthetics aren\'t just about beauty — they\'re about trust, clarity, and conversion.',
+    content: `<p>There's a common misconception in the tech world that design is separate from function — that making something look beautiful is a luxury, not a necessity. The data tells a very different story.</p>
+    <h2>The Halo Effect in Design</h2>
+    <p>People who find an interface attractive tend to perceive it as more usable, even before they've interacted with it. This cognitive bias — the halo effect — means that aesthetic quality directly influences perceived functionality. A beautiful product feels easier to use before you touch it.</p>
+    <blockquote>Design is not just what it looks like and feels like. Design is how it works. But how it looks shapes how people feel about how it works.</blockquote>`,
+    image: 'https://images.unsplash.com/photo-1561070791-2526d30994b5?w=800&auto=format&fit=crop',
+    tags: ['Design', 'UX', 'Psychology', 'Art'],
+    readTime: 5, views: 1320, likes: 68,
+    date: '2025-04-10',
+    comments: []
+  },
+  {
+    id: 8, authorId: 1, status: 'published',
+    title: 'The Hidden Health Benefits of Walking 10,000 Steps',
+    category: 'Health',
+    excerpt: 'Science has been vindicating the humble walk. Here\'s a deep look at what happens to your body, brain, and mood when you make walking a daily ritual.',
+    content: `<p>The 10,000-step goal wasn't born from scientific research — it originated as a marketing slogan for a Japanese pedometer in the 1960s. Yet decades of subsequent research have largely validated the number. Not because of its precision, but because of what it represents: consistent, daily movement.</p>
+    <h2>What Actually Happens When You Walk</h2>
+    <p>Within minutes of starting a walk, your body begins producing BDNF — brain-derived neurotrophic factor — a protein that promotes the growth of new neurons. This is why a walk can clear mental fog, lift mood, and spark creativity in ways that sitting simply cannot.</p>
+    <blockquote>Walking is the world's most studied — and most underrated — cognitive enhancer. It costs nothing and returns everything.</blockquote>`,
+    image: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=800&auto=format&fit=crop',
+    tags: ['Health', 'Walking', 'Wellness', 'Science'],
+    readTime: 4, views: 2890, likes: 156,
+    date: '2025-04-05',
+    comments: []
+  }
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let currentUser = null;
+let currentPage = 'home';
+let currentPostId = null;
+let currentFilter = 'All';
+let nextCommentId = 100;
+let nextPostId = 20;
+
+// ============================================================
+// INIT
+// ============================================================
+function init() {
+  updateCatCounts();
+  renderAuthArea();
+  renderHeroVisual();
+  renderCategories();
+  renderHome();
+  renderExplore();
+  renderTrending();
+  renderAbout();
+  renderSuggestionTags();
+
+  window.addEventListener('scroll', onScroll);
+  document.addEventListener('click', (e) => {
+    const menu = document.getElementById('userMenu');
+    if (menu.classList.contains('open') && !menu.contains(e.target)) {
+      const avBtn = document.querySelector('.avatar-btn');
+      if (avBtn && !avBtn.contains(e.target)) menu.classList.remove('open');
+    }
+  });
+}
+
+function updateCatCounts() {
+  CATEGORIES.forEach(c => {
+    c.count = POSTS.filter(p => p.category === c.name && p.status === 'published').length;
+  });
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function navigate(page, btnEl) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  const el = document.getElementById('page-' + page);
+  if (el) el.classList.add('active');
+  if (btnEl) btnEl.classList.add('active');
+  currentPage = page;
+  window.scrollTo(0, 0);
+
+  if (page === 'admin') renderAdmin();
+  if (page === 'profile') renderProfile();
+  if (page === 'explore') renderExplore();
+  if (page === 'trending') renderTrendingPage();
+
+  // mobile menu close
+  document.getElementById('mobileMenu').classList.remove('open');
+  document.getElementById('hamburger').classList.remove('open');
+}
+
+function openPost(id) {
+  currentPostId = id;
+  const post = POSTS.find(p => p.id === id);
+  if (!post) return;
+  post.views++;
+  renderPostView(post);
+  navigate('post');
+}
+
+// ============================================================
+// AUTH
+// ============================================================
+function renderAuthArea() {
+  const area = document.getElementById('authArea');
+  if (currentUser) {
+    area.innerHTML = `
+      <div style="position:relative">
+        <button class="avatar-btn" onclick="toggleUserMenu()" title="${currentUser.name}">
+          ${currentUser.avatar}
+        </button>
+      </div>`;
+    renderUserMenu();
+  } else {
+    area.innerHTML = `<button class="btn-login" onclick="openLogin()">Sign In</button>`;
+  }
+}
+
+function renderUserMenu() {
+  const menu = document.getElementById('userMenu');
+  if (!currentUser) { menu.innerHTML = ''; return; }
+  const isAdmin = currentUser.role === 'admin';
+  menu.style.cssText = 'position:fixed;top:68px;right:clamp(16px,4vw,48px);z-index:200';
+  menu.innerHTML = `
+    <div class="menu-header">
+      <strong>${currentUser.name}</strong>
+      <small>${currentUser.email}</small>
+      <div><span class="role-badge">${isAdmin ? '⚡ Admin' : '● Member'}</span></div>
+    </div>
+    ${isAdmin ? `<button class="menu-item" onclick="navigate('admin');toggleUserMenu()">⚡ Admin Panel</button>` : ''}
+    <button class="menu-item" onclick="navigate('profile');toggleUserMenu()">👤 My Profile</button>
+    <button class="menu-item" onclick="navigate('explore');toggleUserMenu()">🧭 Explore</button>
+    <div style="height:1px;background:var(--border);margin:4px 0"></div>
+    <button class="menu-item danger" onclick="doLogout()">↩ Sign Out</button>`;
+}
+
+function toggleUserMenu() {
+  const menu = document.getElementById('userMenu');
+  menu.classList.toggle('open');
+}
+
+function openLogin() {
+  document.getElementById('loginModal').classList.add('open');
+  document.getElementById('loginEmail').focus();
+  clearModalMessages();
+}
+function closeLogin() { document.getElementById('loginModal').classList.remove('open'); }
+
+function switchModalTab(tab, btn) {
+  document.querySelectorAll('.modal-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.modal-form').forEach(f => f.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('form' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+  clearModalMessages();
+}
+
+function clearModalMessages() {
+  document.getElementById('loginError').classList.remove('show');
+  document.getElementById('loginSuccess').classList.remove('show');
+}
+
+function doLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const user = USERS.find(u => u.email === email && u.password === pass);
+  if (user) {
+    currentUser = user;
+    closeLogin();
+    renderAuthArea();
+    toast('success', `Welcome back, ${user.name.split(' ')[0]}! ✨`);
+    if (user.role === 'admin') navigate('admin');
+  } else {
+    const err = document.getElementById('loginError');
+    err.textContent = '✕ Invalid email or password. Please try again.';
+    err.classList.add('show');
+  }
+}
+
+function doRegister(e) {
+  e.preventDefault();
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const pass = document.getElementById('regPass').value;
+  if (USERS.find(u => u.email === email)) {
+    const err = document.getElementById('loginError');
+    err.textContent = '✕ An account with this email already exists.';
+    err.classList.add('show');
+    return;
+  }
+  const initials = name.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase();
+  const newUser = {
+    id: USERS.length + 1, name, email, password: pass, role: 'user',
+    bio: 'New Lumina member, excited to explore!', joined: new Date().toISOString().split('T')[0], avatar: initials
+  };
+  USERS.push(newUser);
+  currentUser = newUser;
+  closeLogin();
+  renderAuthArea();
+  toast('success', `Welcome to Lumina, ${name.split(' ')[0]}! 🎉`);
+}
+
+function doLogout() {
+  currentUser = null;
+  const menu = document.getElementById('userMenu');
+  menu.classList.remove('open');
+  renderAuthArea();
+  navigate('home');
+  toast('success', 'You have been signed out.');
+}
+
+// ============================================================
+// RENDER: HERO VISUAL
+// ============================================================
+function renderHeroVisual() {
+  const mini = POSTS.slice(0,4).map(p => `
+    <div class="mini-card" onclick="openPost(${p.id})">
+      <img src="${p.image}" alt="${p.title}" loading="lazy">
+      <div class="mini-card-body">
+        <p>${p.title.substring(0,40)}…</p>
+        <span>${p.category}</span>
+      </div>
+    </div>`).join('');
+  document.getElementById('heroVisual').innerHTML = mini;
+}
+
+// ============================================================
+// RENDER: CATEGORIES
+// ============================================================
+function renderCategories() {
+  updateCatCounts();
+  const html = CATEGORIES.map(c => `
+    <div class="cat-card ${currentFilter === c.name ? 'active' : ''}" onclick="filterByCategory('${c.name}')">
+      <div class="cat-icon">${c.icon}</div>
+      <div class="cat-name">${c.name}</div>
+      <div class="cat-count">${c.count} articles</div>
+    </div>`).join('');
+  document.getElementById('catGrid').innerHTML = html;
+}
+
+function filterByCategory(name) {
+  currentFilter = name;
+  navigate('explore');
+  renderCategories();
+  renderExplore();
+}
+
+// ============================================================
+// RENDER: HOME
+// ============================================================
+function renderHome() {
+  const published = POSTS.filter(p => p.status === 'published');
+  const featured = published.filter(p => p.featured).slice(0,2);
+  const rest = published.filter(p => !p.featured).slice(0,3);
+
+  document.getElementById('featuredGrid').innerHTML =
+    featured.map((p,i) => renderPostCard(p, i === 0 ? 'featured' : '')).join('');
+  document.getElementById('homePostsRow').innerHTML = rest.map(p => renderPostCard(p)).join('');
+  renderTrendingList('trendingList');
+}
+
+function renderPostCard(p, extra = '') {
+  const author = USERS.find(u => u.id === p.authorId);
+  const liked = currentUser && p.likedBy && p.likedBy.includes(currentUser.id);
+  return `
+    <div class="post-card ${extra}" onclick="openPost(${p.id})">
+      <div class="post-thumb">
+        <img src="${p.image}" alt="${p.title}" loading="lazy">
+        <div class="post-thumb-overlay"></div>
+        <span class="post-badge">${p.category}</span>
+        ${p.authorId === 1 ? '<span class="admin-badge">✦ Featured</span>' : ''}
+        <button class="post-like-btn ${liked?'liked':''}" onclick="toggleLike(event,${p.id})">
+          <span class="heart">${liked ? '♥' : '♡'}</span> ${p.likes}
+        </button>
+      </div>
+      <div class="post-body">
+        <div class="post-cat">${p.category}</div>
+        <div class="post-title">${p.title}</div>
+        <div class="post-excerpt">${p.excerpt}</div>
+        <div class="post-meta">
+          <div class="post-author">
+            <div class="author-av">${author ? author.avatar : 'U'}</div>
+            <span>${author ? author.name.split(' ')[0] : 'User'}</span>
+          </div>
+          <div class="post-stats">
+            <span class="post-stat">👁 ${p.views.toLocaleString()}</span>
+            <span class="post-stat">🕐 ${p.readTime}m</span>
+            <span class="post-stat">💬 ${p.comments.length}</span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ============================================================
+// RENDER: TRENDING
+// ============================================================
+function renderTrendingList(elId) {
+  const sorted = [...POSTS].filter(p => p.status === 'published').sort((a,b) => b.views - a.views).slice(0,5);
+  document.getElementById(elId).innerHTML = sorted.map((p,i) => `
+    <div class="trending-item" onclick="openPost(${p.id})">
+      <div class="trending-num">${String(i+1).padStart(2,'0')}</div>
+      <img class="trending-img" src="${p.image}" alt="${p.title}" loading="lazy">
+      <div class="trending-info">
+        <div class="trending-title">${p.title}</div>
+        <div class="trending-meta">${p.category} · ${p.views.toLocaleString()} views · ${p.readTime}m read</div>
+      </div>
+      <span style="color:var(--gold);font-size:18px">→</span>
+    </div>`).join('');
+}
+
+function renderTrendingPage() {
+  renderTrendingList('trendingListFull');
+}
+
+// ============================================================
+// RENDER: EXPLORE
+// ============================================================
+function renderExplore() {
+  const filters = ['All', ...CATEGORIES.map(c => c.name)];
+  document.getElementById('exploreFilters').innerHTML = filters.map(f => `
+    <button class="filter-btn ${currentFilter === f ? 'active' : ''}" onclick="setFilter('${f}')">${f}</button>`).join('');
+
+  const published = POSTS.filter(p => p.status === 'published');
+  const filtered = currentFilter === 'All' ? published : published.filter(p => p.category === currentFilter);
+  document.getElementById('exploreGrid').innerHTML = filtered.length
+    ? filtered.map(p => renderPostCard(p)).join('')
+    : `<div class="empty-state" style="grid-column:1/-1">
+        <div class="empty-icon">📭</div>
+        <h3>No articles found</h3>
+        <p>No posts in this category yet. Check back soon!</p>
+      </div>`;
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  renderExplore();
+  renderCategories();
+}
+
+// ============================================================
+// RENDER: ABOUT
+// ============================================================
+function renderAbout() {
+  const statsData = [
+    {val: POSTS.filter(p=>p.status==='published').length, label: 'Articles Published'},
+    {val: USERS.length, label: 'Community Members'},
+    {val: POSTS.reduce((a,p) => a + p.views, 0).toLocaleString(), label: 'Total Views'},
+    {val: CATEGORIES.length, label: 'Categories'}
+  ];
+  document.getElementById('aboutStats').innerHTML = statsData.map(s => `
+    <div class="stat-card">
+      <div class="stat-value">${s.val}</div>
+      <div class="stat-label">${s.label}</div>
+    </div>`).join('');
+
+  const values = [
+    {icon:'✍️', title:'Authentic Voices', desc:'We celebrate writers who speak from experience, not just expertise.'},
+    {icon:'🔍', title:'Intellectual Honesty', desc:'Every article goes through a review process to ensure factual accuracy.'},
+    {icon:'🤝', title:'Community First', desc:'The comments section is a conversation, not a battlefield.'},
+    {icon:'🎨', title:'Beautiful Craft', desc:'We believe that how you say something is as important as what you say.'},
+  ];
+  document.getElementById('valuesList').innerHTML = values.map(v => `
+    <div style="display:flex;gap:14px;align-items:flex-start">
+      <span style="font-size:20px;flex-shrink:0">${v.icon}</span>
+      <div>
+        <strong style="display:block;font-size:14px;margin-bottom:3px">${v.title}</strong>
+        <span style="font-size:13px;color:var(--text2)">${v.desc}</span>
+      </div>
+    </div>`).join('');
+}
+
+// ============================================================
+// RENDER: SINGLE POST
+// ============================================================
+function renderPostView(post) {
+  const author = USERS.find(u => u.id === post.authorId);
+  const date = new Date(post.date).toLocaleDateString('en-US', {year:'numeric',month:'long',day:'numeric'});
+  const tags = (post.tags || []).map(t => `<span class="post-tag">#${t}</span>`).join('');
+
+  let commentsHtml = '';
+  if (post.comments.length === 0) {
+    commentsHtml = `<div style="text-align:center;padding:28px 0;color:var(--text3);font-size:14px">No comments yet. Be the first to share your thoughts! 💬</div>`;
+  } else {
+    commentsHtml = post.comments.map(c => renderComment(c, post.id)).join('');
+  }
+
+  const commentFormHtml = currentUser
+    ? `<div class="comment-form">
+        <div style="display:flex;gap:12px;align-items:flex-start">
+          <div class="author-av" style="width:36px;height:36px;font-size:13px">${currentUser.avatar}</div>
+          <div style="flex:1">
+            <textarea id="newComment" placeholder="Share your thoughts…" rows="3"></textarea>
+            <div class="comment-form-footer">
+              <button class="btn-sm ghost" onclick="document.getElementById('newComment').value=''">Clear</button>
+              <button class="btn-sm primary" onclick="submitComment(${post.id})">Post Comment</button>
+            </div>
+          </div>
+        </div>
+      </div>`
+    : `<div style="text-align:center;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:24px">
+        <p style="font-size:14px;color:var(--text2);margin-bottom:12px">Sign in to join the conversation</p>
+        <button class="btn-sm primary" onclick="openLogin()">Sign In to Comment</button>
+      </div>`;
+
+  document.getElementById('postView').innerHTML = `
+    <button class="back-btn" onclick="navigate('home')">← Back to Home</button>
+    <div class="post-view-header">
+      <div class="post-view-cat">${post.category}</div>
+      <h1 class="post-view-title">${post.title}</h1>
+      <div class="post-view-meta">
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="author-av" style="width:36px;height:36px;font-size:13px">${author ? author.avatar : 'U'}</div>
+          <div>
+            <div style="font-size:13px;font-weight:500;color:var(--text)">${author ? author.name : 'Unknown'}</div>
+            <div style="font-size:11px;color:var(--text3);font-family:'Space Mono'">${date}</div>
+          </div>
+        </div>
+        <span>🕐 ${post.readTime} min read</span>
+        <span>👁 ${post.views.toLocaleString()} views</span>
+        <span>♥ ${post.likes} likes</span>
+        <span>💬 ${post.comments.length} comments</span>
+      </div>
+    </div>
+    <img class="post-view-hero" src="${post.image}" alt="${post.title}">
+    <div class="post-view-content">${post.content}</div>
+    <div class="post-view-tags">${tags}</div>
+    <div class="comments-section">
+      <h2 class="comments-title">Discussion <span class="comments-count">${post.comments.length}</span></h2>
+      ${commentFormHtml}
+      <div class="comments-list" id="commentsList">${commentsHtml}</div>
+    </div>`;
+}
+
+function renderComment(c, postId) {
+  const user = USERS.find(u => u.id === c.userId);
+  const name = user ? user.name : 'Anonymous';
+  const av = user ? user.avatar : '?';
+  const date = new Date(c.date).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'});
+  const canDelete = currentUser && (currentUser.role === 'admin' || currentUser.id === c.userId);
+  const repliesHtml = (c.replies || []).map(r => {
+    const ru = USERS.find(u => u.id === r.userId);
+    return `<div class="reply-item">
+      <div class="comment-av reply-av" style="width:26px;height:26px;font-size:9px">${ru ? ru.avatar : '?'}</div>
+      <div class="reply-content">
+        <span class="reply-name">${ru ? ru.name : 'User'}</span>
+        <span style="font-size:10px;color:var(--text3);font-family:'Space Mono';margin-left:8px">${r.date}</span>
+        <div class="reply-text">${r.text}</div>
+      </div>
+    </div>`}).join('');
+
+  return `<div class="comment-item" id="comment-${c.id}">
+    <div class="comment-header">
+      <div class="comment-av">${av}</div>
+      <div>
+        <div class="comment-name">${name}</div>
+        <div class="comment-time">${date}</div>
+      </div>
+    </div>
+    <div class="comment-text">${c.text}</div>
+    <div class="comment-actions">
+      ${currentUser ? `<button class="comment-action-btn" onclick="toggleReplyForm('rf-${c.id}')">↩ Reply</button>` : ''}
+      ${canDelete ? `<button class="comment-action-btn comment-delete-btn" onclick="deleteComment(${postId},${c.id})">🗑 Delete</button>` : ''}
+    </div>
+    ${currentUser ? `<div class="reply-form" id="rf-${c.id}">
+      <textarea placeholder="Write a reply…" id="replyText-${c.id}" rows="2"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end">
+        <button class="btn-sm ghost" onclick="toggleReplyForm('rf-${c.id}')">Cancel</button>
+        <button class="btn-sm primary" onclick="submitReply(${postId},${c.id})">Reply</button>
+      </div>
+    </div>` : ''}
+    ${repliesHtml ? `<div class="replies">${repliesHtml}</div>` : ''}
+  </div>`;
+}
+
+// ============================================================
+// COMMENTS
+// ============================================================
+function submitComment(postId) {
+  if (!currentUser) { openLogin(); return; }
+  const input = document.getElementById('newComment');
+  const text = input.value.trim();
+  if (!text) return;
+  const post = POSTS.find(p => p.id === postId);
+  const comment = {
+    id: nextCommentId++, userId: currentUser.id,
+    text, date: new Date().toISOString().split('T')[0], likes: 0, replies: []
+  };
+  post.comments.push(comment);
+  input.value = '';
+  const list = document.getElementById('commentsList');
+  const div = document.createElement('div');
+  div.innerHTML = renderComment(comment, postId);
+  list.insertBefore(div.firstChild, list.firstChild);
+  document.querySelector('.comments-title .comments-count').textContent = post.comments.length;
+  toast('success', 'Comment posted! 💬');
+}
+
+function submitReply(postId, commentId) {
+  if (!currentUser) return;
+  const input = document.getElementById('replyText-' + commentId);
+  const text = input.value.trim();
+  if (!text) return;
+  const post = POSTS.find(p => p.id === postId);
+  const comment = post.comments.find(c => c.id === commentId);
+  comment.replies.push({ userId: currentUser.id, text, date: new Date().toISOString().split('T')[0] });
+  toggleReplyForm('rf-' + commentId);
+  renderPostView(post);
+  toast('success', 'Reply posted!');
+}
+
+function deleteComment(postId, commentId) {
+  const post = POSTS.find(p => p.id === postId);
+  post.comments = post.comments.filter(c => c.id !== commentId);
+  const el = document.getElementById('comment-' + commentId);
+  if (el) el.remove();
+  document.querySelector('.comments-title .comments-count').textContent = post.comments.length;
+  toast('success', 'Comment deleted.');
+}
+
+function toggleReplyForm(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('open');
+}
+
+// ============================================================
+// LIKES
+// ============================================================
+function toggleLike(e, postId) {
+  e.stopPropagation();
+  if (!currentUser) { openLogin(); return; }
+  const post = POSTS.find(p => p.id === postId);
+  if (!post.likedBy) post.likedBy = [];
+  const idx = post.likedBy.indexOf(currentUser.id);
+  if (idx >= 0) { post.likedBy.splice(idx,1); post.likes--; }
+  else { post.likedBy.push(currentUser.id); post.likes++; }
+  renderHome(); renderExplore();
+  toast('success', idx >= 0 ? 'Like removed.' : '♥ Liked!');
+}
+
+// ============================================================
+// SEARCH
+// ============================================================
+function toggleSearch() {
+  const overlay = document.getElementById('searchOverlay');
+  overlay.classList.toggle('open');
+  if (overlay.classList.contains('open')) {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('searchResults').innerHTML = '';
+    document.getElementById('searchSuggestions').style.display = 'block';
+    setTimeout(() => document.getElementById('searchInput').focus(), 100);
+  }
+}
+
+function renderSuggestionTags() {
+  const tags = ['Artificial Intelligence', 'Travel India', 'Biryani', 'Design', 'Startups', 'Wellness', 'Science'];
+  document.getElementById('suggestionTags').innerHTML = tags.map(t =>
+    `<span class="suggestion-tag" onclick="searchTag('${t}')">${t}</span>`).join('');
+}
+
+function searchTag(tag) {
+  document.getElementById('searchInput').value = tag;
+  doSearch(tag);
+}
+
+function doSearch(query) {
+  const q = query.toLowerCase().trim();
+  const sugg = document.getElementById('searchSuggestions');
+  const results = document.getElementById('searchResults');
+
+  if (!q) {
+    results.innerHTML = '';
+    sugg.style.display = 'block';
+    return;
+  }
+  sugg.style.display = 'none';
+
+  const matches = POSTS.filter(p => p.status === 'published' && (
+    p.title.toLowerCase().includes(q) ||
+    p.excerpt.toLowerCase().includes(q) ||
+    p.category.toLowerCase().includes(q) ||
+    (p.tags || []).some(t => t.toLowerCase().includes(q))
+  ));
+
+  if (matches.length) {
+    results.innerHTML = matches.map(p => `
+      <div class="search-result-item" onclick="toggleSearch();openPost(${p.id})">
+        <img src="${p.image}" alt="">
+        <div>
+          <div class="search-result-title">${highlight(p.title, q)}</div>
+          <div class="search-result-cat">${p.category} · ${p.readTime}m read</div>
+        </div>
+      </div>`).join('');
+  } else {
+    // Related suggestions
+    const related = POSTS.filter(p => p.status === 'published').slice(0,3);
+    results.innerHTML = `
+      <div style="text-align:center;padding:24px 0">
+        <div style="font-size:32px;margin-bottom:12px">🔍</div>
+        <p style="color:var(--text2);font-size:14px;margin-bottom:20px">No results for "<strong style="color:var(--text)">${query}</strong>"</p>
+        <p style="color:var(--text3);font-size:12px;font-family:'Space Mono';letter-spacing:0.1em;text-transform:uppercase;margin-bottom:16px">Try these instead</p>
+      </div>
+      ${related.map(p => `
+        <div class="search-result-item" onclick="toggleSearch();openPost(${p.id})">
+          <img src="${p.image}" alt="">
+          <div>
+            <div class="search-result-title">${p.title}</div>
+            <div class="search-result-cat">${p.category} · ${p.readTime}m read</div>
+          </div>
+        </div>`).join('')}`;
+  }
+}
+
+function highlight(text, q) {
+  const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
+  return text.replace(re, '<mark style="background:rgba(201,168,76,0.3);color:var(--gold);border-radius:2px;padding:0 2px">$1</mark>');
+}
+
+// ============================================================
+// ADMIN
+// ============================================================
+function renderAdmin() {
+  if (!currentUser || currentUser.role !== 'admin') {
+    navigate('home');
+    toast('error', 'Admin access required.');
+    return;
+  }
+  const published = POSTS.filter(p => p.status === 'published').length;
+  const totalViews = POSTS.reduce((a,p) => a+p.views, 0);
+  const totalComments = POSTS.reduce((a,p) => a+p.comments.length, 0);
+  document.getElementById('adminStats').innerHTML = [
+    {val: POSTS.length, label:'Total Articles', change:'↑ +2 this week'},
+    {val: published, label:'Published', change:'↑ Active'},
+    {val: totalViews.toLocaleString(), label:'Total Views', change:'↑ Growing'},
+    {val: totalComments, label:'Comments', change:'● Live'},
+    {val: USERS.length, label:'Members', change:'↑ +1 this week'},
+  ].map(s => `
+    <div class="stat-card">
+      <div class="stat-value">${s.val}</div>
+      <div class="stat-label">${s.label}</div>
+      <div class="stat-change">${s.change}</div>
+    </div>`).join('');
+  renderManageTable();
+  renderAdminComments();
+  renderUsersTable();
+}
+
+function switchAdminTab(tab, btn) {
+  document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.admin-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('admin' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
+}
+
+function previewImg(url) {
+  const img = document.getElementById('imgPreview');
+  if (url) { img.src = url; img.style.display = 'block'; }
+  else { img.style.display = 'none'; }
+}
+
+function publishPost() {
+  const title = document.getElementById('aTitle').value.trim();
+  const cat = document.getElementById('aCat').value;
+  const img = document.getElementById('aImg').value.trim();
+  const excerpt = document.getElementById('aExcerpt').value.trim();
+  const content = document.getElementById('aContent').value.trim();
+  const tags = document.getElementById('aTags').value.split(',').map(t => t.trim()).filter(Boolean);
+  const readTime = parseInt(document.getElementById('aReadTime').value) || 5;
+  if (!title || !excerpt || !content) { toast('error', 'Please fill in all required fields.'); return; }
+  const post = {
+    id: nextPostId++, authorId: currentUser.id, status: 'published',
+    title, category: cat,
+    image: img || 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&auto=format&fit=crop',
+    excerpt, content: `<p>${content.replace(/\n\n/g,'</p><p>')}</p>`,
+    tags, readTime, views: 0, likes: 0, date: new Date().toISOString().split('T')[0], comments: []
+  };
+  POSTS.unshift(post);
+  updateCatCounts();
+  renderHome(); renderExplore(); renderTrending();
+  clearPostForm();
+  renderAdmin();
+  toast('success', '🎉 Article published successfully!');
+}
+
+function saveDraft() {
+  const title = document.getElementById('aTitle').value.trim();
+  if (!title) { toast('error', 'Please add a title.'); return; }
+  const post = {
+    id: nextPostId++, authorId: currentUser.id, status: 'draft',
+    title, category: document.getElementById('aCat').value,
+    image: document.getElementById('aImg').value || 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=800&auto=format&fit=crop',
+    excerpt: document.getElementById('aExcerpt').value || 'Draft article',
+    content: document.getElementById('aContent').value || '',
+    tags: [], readTime: 5, views: 0, likes: 0, date: new Date().toISOString().split('T')[0], comments: []
+  };
+  POSTS.unshift(post);
+  clearPostForm();
+  renderAdmin();
+  toast('success', '💾 Draft saved!');
+}
+
+function clearPostForm() {
+  ['aTitle','aImg','aExcerpt','aContent','aTags','aReadTime'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('imgPreview').style.display = 'none';
+  document.getElementById('aCat').selectedIndex = 0;
+}
+
+function renderManageTable() {
+  document.getElementById('manageBody').innerHTML = POSTS.map(p => {
+    const author = USERS.find(u => u.id === p.authorId);
+    return `<tr>
+      <td><span class="table-title" style="cursor:pointer" onclick="openPost(${p.id})">${p.title.substring(0,50)}${p.title.length>50?'…':''}</span></td>
+      <td>${p.category}</td>
+      <td><span class="status-badge ${p.status}">${p.status}</span></td>
+      <td>${p.views.toLocaleString()}</td>
+      <td>${p.comments.length}</td>
+      <td style="font-family:'Space Mono';font-size:11px">${p.date}</td>
+      <td>
+        <div class="action-btns">
+          ${p.status === 'draft' ? `<button class="action-btn edit" onclick="publishDraft(${p.id})">Publish</button>` : ''}
+          <button class="action-btn delete" onclick="deletePost(${p.id})">Delete</button>
+        </div>
+      </td>
+    </tr>`}).join('');
+}
+
+function publishDraft(id) {
+  const post = POSTS.find(p => p.id === id);
+  if (post) { post.status = 'published'; renderAdmin(); renderHome(); renderExplore(); toast('success', 'Draft published!'); }
+}
+
+function deletePost(id) {
+  POSTS = POSTS.filter(p => p.id !== id);
+  updateCatCounts();
+  renderAdmin(); renderHome(); renderExplore();
+  toast('success', 'Article deleted.');
+}
+
+function renderAdminComments() {
+  const allComments = [];
+  POSTS.forEach(p => p.comments.forEach(c => {
+    const user = USERS.find(u => u.id === c.userId);
+    allComments.push({ ...c, postTitle: p.title, postId: p.id, userName: user ? user.name : 'User', userAv: user ? user.avatar : '?' });
+  }));
+  if (!allComments.length) {
+    document.getElementById('adminCommentsList').innerHTML = `<div class="empty-state"><div class="empty-icon">💬</div><h3>No comments yet</h3><p>Comments from all articles will appear here.</p></div>`;
+    return;
+  }
+  document.getElementById('adminCommentsList').innerHTML = allComments.map(c => `
+    <div class="comment-item">
+      <div class="comment-header">
+        <div class="comment-av">${c.userAv}</div>
+        <div>
+          <div class="comment-name">${c.userName}</div>
+          <div class="comment-time">On: <em style="color:var(--gold)">${c.postTitle.substring(0,40)}</em></div>
+        </div>
+        <button class="action-btn delete" style="margin-left:auto" onclick="deleteComment(${c.postId},${c.id});renderAdmin()">Delete</button>
+      </div>
+      <div class="comment-text">${c.text}</div>
+    </div>`).join('');
+}
+
+function renderUsersTable() {
+  document.getElementById('usersBody').innerHTML = USERS.map(u => {
+    const posts = POSTS.filter(p => p.authorId === u.id).length;
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:8px"><div class="author-av">${u.avatar}</div><strong style="color:var(--text)">${u.name}</strong></div></td>
+      <td style="font-family:'Space Mono';font-size:11px">${u.email}</td>
+      <td><span class="role-badge">${u.role === 'admin' ? '⚡ Admin' : '● User'}</span></td>
+      <td style="font-family:'Space Mono';font-size:11px">${u.joined}</td>
+      <td>${posts}</td>
+    </tr>`}).join('');
+}
+
+// ============================================================
+// PROFILE
+// ============================================================
+function renderProfile() {
+  if (!currentUser) { openLogin(); return; }
+  const myPosts = POSTS.filter(p => p.authorId === currentUser.id && p.status === 'published');
+  const totalViews = myPosts.reduce((a,p) => a+p.views, 0);
+  const totalLikes = myPosts.reduce((a,p) => a+p.likes, 0);
+  document.getElementById('profileHeader').innerHTML = `
+    <div class="profile-avatar">${currentUser.avatar}</div>
+    <div class="profile-info">
+      <div class="profile-name">${currentUser.name}</div>
+      <div class="profile-email">${currentUser.email}</div>
+      <div class="profile-bio">${currentUser.bio}</div>
+      <div class="profile-stats">
+        <div class="profile-stat"><div class="profile-stat-val">${myPosts.length}</div><div class="profile-stat-label">Articles</div></div>
+        <div class="profile-stat"><div class="profile-stat-val">${totalViews.toLocaleString()}</div><div class="profile-stat-label">Views</div></div>
+        <div class="profile-stat"><div class="profile-stat-val">${totalLikes}</div><div class="profile-stat-label">Likes</div></div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+        <span class="role-badge">${currentUser.role === 'admin' ? '⚡ Admin' : '● Member'}</span>
+        <span class="role-badge" style="border-color:rgba(79,195,247,0.3);background:rgba(79,195,247,0.1);color:var(--cyan)">📅 Joined ${currentUser.joined}</span>
+      </div>
+    </div>`;
+  document.getElementById('profilePosts').innerHTML = myPosts.length
+    ? myPosts.map(p => renderPostCard(p)).join('')
+    : `<div class="empty-state" style="grid-column:1/-1">
+        <div class="empty-icon">✍️</div>
+        <h3>No articles yet</h3>
+        <p>You haven't published any articles. ${currentUser.role==='admin'?'Head to the Admin panel to create one!':'Stay tuned!'}</p>
+        ${currentUser.role==='admin'?'<button class="btn-primary" onclick="navigate(\'admin\')">Create Article</button>':''}
+      </div>`;
+}
+
+// ============================================================
+// NEWSLETTER
+// ============================================================
+function subscribeNewsletter(e) {
+  e.preventDefault();
+  const email = document.getElementById('nlEmail').value;
+  document.getElementById('nlEmail').value = '';
+  toast('success', `✓ Subscribed! Welcome aboard, ${email}`);
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function toast(type, msg) {
+  const container = document.getElementById('toastContainer');
+  const icon = type === 'success' ? '✓' : '✕';
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span class="toast-icon" style="color:${type==='success'?'var(--green)':'var(--red)'}">${icon}</span><span>${msg}</span>`;
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(40px)'; el.style.transition = 'all 0.3s'; setTimeout(() => el.remove(), 300); }, 3000);
+}
+
+// ============================================================
+// SCROLL
+// ============================================================
+function onScroll() {
+  const nav = document.getElementById('navbar');
+  const btn = document.getElementById('backToTop');
+  const progress = document.getElementById('readingProgress');
+
+  if (window.scrollY > 60) nav.classList.add('scrolled');
+  else nav.classList.remove('scrolled');
+
+  if (window.scrollY > 400) btn.classList.add('visible');
+  else btn.classList.remove('visible');
+
+  const docH = document.documentElement.scrollHeight - window.innerHeight;
+  progress.style.width = docH > 0 ? (window.scrollY / docH * 100) + '%' : '0';
+}
+
+// ============================================================
+// MOBILE MENU
+// ============================================================
+function toggleMobile() {
+  document.getElementById('hamburger').classList.toggle('open');
+  document.getElementById('mobileMenu').classList.toggle('open');
+}
+
+// ============================================================
+// RENDER: TRENDING (home)
+// ============================================================
+function renderTrending() {
+  if (document.getElementById('trendingList')) renderTrendingList('trendingList');
+}
+
+// ============================================================
+// START
+// ============================================================
+init();
+</script>
+</body>
+</html>
